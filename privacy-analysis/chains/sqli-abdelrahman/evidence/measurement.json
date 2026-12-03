@@ -1,0 +1,162 @@
+{
+  "target": "http://localhost:3000",
+  "user_records_exposed": 21,
+  "with_email": 20,
+  "password_hashes_exposed": 21,
+  "hash_algorithm": "MD5 (unsalted)",
+  "fields": [
+    "id",
+    "username",
+    "email/identifier",
+    "password_hash(MD5)"
+  ],
+  "records": [
+    {
+      "id": 1,
+      "username": "",
+      "identifier": "admin@juice-sh.op",
+      "password_hash": "0192023a7bbd73250516f069df18b500",
+      "is_email": true
+    },
+    {
+      "id": 2,
+      "username": "",
+      "identifier": "jim@juice-sh.op",
+      "password_hash": "e541ca7ecf72b8d1286474fc613e5e45",
+      "is_email": true
+    },
+    {
+      "id": 3,
+      "username": "",
+      "identifier": "bender@juice-sh.op",
+      "password_hash": "0c36e517e3fa95aabf1bbffc6744a4ef",
+      "is_email": true
+    },
+    {
+      "id": 4,
+      "username": "bkimminich",
+      "identifier": "bjoern.kimminich@gmail.com",
+      "password_hash": "6edd9d726cbdc873c539e41ae8757b8c",
+      "is_email": true
+    },
+    {
+      "id": 5,
+      "username": "",
+      "identifier": "ciso@juice-sh.op",
+      "password_hash": "861917d5fa5f1172f931dc700d81a8fb",
+      "is_email": true
+    },
+    {
+      "id": 6,
+      "username": "",
+      "identifier": "support@juice-sh.op",
+      "password_hash": "3869433d74e3d0c86fd25562f836bc82",
+      "is_email": true
+    },
+    {
+      "id": 7,
+      "username": "",
+      "identifier": "morty@juice-sh.op",
+      "password_hash": "f2f933d0bb0ba057bc8e33b8ebd6d9e8",
+      "is_email": true
+    },
+    {
+      "id": 8,
+      "username": "",
+      "identifier": "mc.safesearch@juice-sh.op",
+      "password_hash": "b03f4b0ba8b458fa0acdc02cdb953bc8",
+      "is_email": true
+    },
+    {
+      "id": 9,
+      "username": "",
+      "identifier": "J12934@juice-sh.op",
+      "password_hash": "3c2abc04e4a6ea8f1327d0aae3714b7d",
+      "is_email": true
+    },
+    {
+      "id": 10,
+      "username": "wurstbrot",
+      "identifier": "wurstbrot@juice-sh.op",
+      "password_hash": "9ad5b0492bbe528583e128d2a8941de4",
+      "is_email": true
+    },
+    {
+      "id": 11,
+      "username": "",
+      "identifier": "amy@juice-sh.op",
+      "password_hash": "030f05e45e30710c3ad3c32f00de0473",
+      "is_email": true
+    },
+    {
+      "id": 12,
+      "username": "",
+      "identifier": "bjoern@juice-sh.op",
+      "password_hash": "7f311911af16fa8f418dd1a3051d6810",
+      "is_email": true
+    },
+    {
+      "id": 13,
+      "username": "",
+      "identifier": "bjoern@owasp.org",
+      "password_hash": "9283f1b2e9669749081963be0462e466",
+      "is_email": true
+    },
+    {
+      "id": 14,
+      "username": "",
+      "identifier": "chris.pike@juice-sh.op",
+      "password_hash": "10a783b9ed19ea1c67c3a27699f0095b",
+      "is_email": true
+    },
+    {
+      "id": 15,
+      "username": "",
+      "identifier": "accountant@juice-sh.op",
+      "password_hash": "963e10f92a70b4b463220cb4c5d636dc",
+      "is_email": true
+    },
+    {
+      "id": 16,
+      "username": "",
+      "identifier": "uvogin@juice-sh.op",
+      "password_hash": "05f92148b4b60f7dacd04cceebb8f1af",
+      "is_email": true
+    },
+    {
+      "id": 17,
+      "username": "",
+      "identifier": "demo",
+      "password_hash": "fe01ce2a7fbac8fafaed7c982a04e229",
+      "is_email": false
+    },
+    {
+      "id": 18,
+      "username": "j0hNny",
+      "identifier": "john@juice-sh.op",
+      "password_hash": "00479e957b6b42c459ee5746478e4d45",
+      "is_email": true
+    },
+    {
+      "id": 19,
+      "username": "E=ma\u00b2",
+      "identifier": "emma@juice-sh.op",
+      "password_hash": "402f1c4a75e316afec5a6ea63147f739",
+      "is_email": true
+    },
+    {
+      "id": 20,
+      "username": "SmilinStan",
+      "identifier": "stan@juice-sh.op",
+      "password_hash": "e9048a3f43dd5e094ef733f3bd88ea64",
+      "is_email": true
+    },
+    {
+      "id": 21,
+      "username": "evmrox",
+      "identifier": "ethereum@juice-sh.op",
+      "password_hash": "2c17c6393771ee3048ae34d6b380c5ec",
+      "is_email": true
+    }
+  ]
+}
