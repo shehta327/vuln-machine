@@ -13,6 +13,8 @@ import jws from 'jws'
 import sanitizeHtmlLib from 'sanitize-html'
 import sanitizeFilenameLib from 'sanitize-filename'
 import * as utils from './utils'
+// @ts-expect-error FIXME no typescript definitions for bcryptjs :(
+import * as bcrypt from 'bcryptjs'
 
 /* jslint node: true */
 // eslint-disable-next-line @typescript-eslint/prefer-ts-expect-error
@@ -42,6 +44,17 @@ interface IAuthenticatedUsers {
 
 export const hash = (data: string) => crypto.createHash('md5').update(data).digest('hex')
 export const hmac = (data: string) => crypto.createHmac('sha256', 'pa4qacea4VK9t9nGv7yZtwmj').update(data).digest('hex')
+
+// [SECURITY FIX - Cryptographic Failure] Passwords must NOT be stored as unsalted MD5
+// (see hash() above, which models/user.ts calls on save). bcrypt is salted and
+// deliberately slow, so it defeats rainbow-table and offline dictionary attacks.
+// Integration (merge together with the login fix, as login verifies the password):
+//   models/user.ts  -> store with security.hashPassword(clearTextPassword)
+//   routes/login.ts -> fetch the user by email (parameterised), then
+//                      security.comparePassword(inputPassword, user.password)
+const BCRYPT_SALT_ROUNDS = 10
+export const hashPassword = (clearTextPassword: string) => bcrypt.hashSync(clearTextPassword, BCRYPT_SALT_ROUNDS)
+export const comparePassword = (clearTextPassword: string, passwordHash: string) => bcrypt.compareSync(clearTextPassword, passwordHash)
 
 export const cutOffPoisonNullByte = (str: string) => {
   const nullByte = '%00'
