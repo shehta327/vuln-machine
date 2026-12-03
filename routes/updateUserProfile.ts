@@ -14,6 +14,17 @@ const challenges = cache.challenges
 
 module.exports = function updateUserProfile () {
   return (req: Request, res: Response, next: NextFunction) => {
+    // [SECURITY FIX - CSRF] Reject state-changing requests coming from a foreign origin.
+    // The profile update must originate from our own site; a cross-site Origin/Referer is a CSRF attempt.
+    const host = req.headers.host ?? ''
+    const origin = req.headers.origin ?? ''
+    const referer = req.headers.referer ?? ''
+    const isSameSite = (value: string) => value === '' || value.includes(host)
+    if (!isSameSite(origin) || !isSameSite(referer)) {
+      res.status(403).send('Blocked cross-site request (CSRF protection).')
+      return
+    }
+
     const loggedInUser = security.authenticatedUsers.get(req.cookies.token)
 
     if (loggedInUser) {

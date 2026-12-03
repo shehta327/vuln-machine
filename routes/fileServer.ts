@@ -24,6 +24,15 @@ module.exports = function servePublicFiles () {
   }
 
   function verify (file: string, res: Response, next: NextFunction) {
+    // [SECURITY FIX - Poison Null Byte] Reject any filename containing a null byte (or its %00 encoding)
+    // before the file-type allowlist is checked, so attackers can no longer smuggle a disallowed file
+    // past the ".md/.pdf" filter (e.g. "eastere.gg%2500.md").
+    if (file.includes('%00') || file.includes('\u0000')) {
+      res.status(403)
+      next(new Error('Malicious file access attempt blocked.'))
+      return
+    }
+
     if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
       file = security.cutOffPoisonNullByte(file)
 
