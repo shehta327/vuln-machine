@@ -64,10 +64,11 @@ export async function sendResetCode (accountEmail: string, code: string) {
         'This code expires in 15 minutes and can be used once. ' +
         'If you did not request a reset, you can safely ignore this email.'
     })
-  } catch (err: any) {
+  } catch (err) {
     // Never surface delivery errors to the client and never block the reset flow on email failure.
     if (process.env.NODE_ENV !== 'production') {
-      console.warn(`[reset-password] reset-code email could not be sent: ${err?.message ?? err}`)
+      const message = err instanceof Error ? err.message : String(err)
+      console.warn(`[reset-password] reset-code email could not be sent: ${message}`)
     }
   }
 }

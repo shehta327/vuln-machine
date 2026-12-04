@@ -76,7 +76,7 @@ export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: 
 // fails the RSA signature check, or is expired. This defeats alg:none and RSA->HMAC
 // key-confusion forgeries regardless of the vulnerable library.
 const rsaPublicKey = crypto.createPublicKey(publicKey)
-export const verifyRs256 = (token: string): any => {
+export const verifyRs256 = (token: string) => {
   try {
     if (!token) return null
     const parts = token.split('.')
