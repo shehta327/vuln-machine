@@ -25,7 +25,12 @@ module.exports = function changePassword () {
       const token = headers.authorization ? headers.authorization.substr('Bearer='.length) : null
       const loggedInUser = security.authenticatedUsers.get(token)
       if (loggedInUser) {
-        if (currentPassword && security.hash(currentPassword) !== loggedInUser.data.password) {
+        // [SECURITY FIX - Broken Authentication] The current password is now mandatory and
+        // always verified. Previously it was only checked when supplied, so omitting it let
+        // anyone with a session token overwrite the password without knowing the old one.
+        if (!currentPassword) {
+          res.status(401).send(res.__('Current password is required.'))
+        } else if (security.hash(currentPassword) !== loggedInUser.data.password) {
           res.status(401).send(res.__('Current password is not correct.'))
         } else {
           UserModel.findByPk(loggedInUser.data.id).then((user: UserModel | null) => {

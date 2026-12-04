@@ -112,11 +112,12 @@ function jwtChallenge (challenge: Challenge, req: Request, algorithm: string, em
   const token = utils.jwtFrom(req)
   if (token) {
     const decoded = jws.decode(token) ? jwt.decode(token) : null
-    jwt.verify(token, security.publicKey, (err: VerifyErrors | null, verified: JwtPayload) => {
-      if (err === null) {
-        challengeUtils.solveIf(challenge, () => { return hasAlgorithm(token, algorithm) && hasEmail(decoded, email) })
-      }
-    })
+    // [SECURITY FIX - JWT] Only a properly RS256-signed token passes security.verify (Node
+    // crypto). Forged alg:none or RSA->HMAC key-confusion tokens are rejected, so a forgery
+    // no longer verifies and cannot "solve" anything.
+    if (security.verify(token)) {
+      challengeUtils.solveIf(challenge, () => { return hasAlgorithm(token, algorithm) && hasEmail(decoded, email) })
+    }
   }
 }
 

@@ -1,0 +1,18 @@
+{
+  "captured_at": "20261204-004720",
+  "target": "http://localhost:3000",
+  "chain": "broken_authentication",
+  "owner": "Ebrahim",
+  "jwt_alg": "RS256",
+  "jwt_claims": [
+    "data",
+    "iat",
+    "status"
+  ],
+  "weak_signals": [
+    "RS* \u2014 check whether server also accepts HS* with the public key (alg-confusion)",
+    "no exp claim (token may not expire)"
+  ],
+  "reset_flow_to_review": "security-question based password reset",
+  "step": "1_find_confirm"
+}

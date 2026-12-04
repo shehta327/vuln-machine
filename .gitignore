@@ -64,3 +64,5 @@ config/*.yml
 
 # System Files
 .DS_Store
+# Local TLS-proxy CA bundle (machine-specific build workaround, do not commit)
+proxy-ca.pem

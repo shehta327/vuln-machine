@@ -59,6 +59,11 @@ export class UserService {
     return this.http.post(this.hostServer + '/rest/user/reset-password', params).pipe(map((response: any) => response.user), catchError((err) => { throw err }))
   }
 
+  // [SECURITY] Phase 1 of the reset flow: request a one-time code to be emailed out-of-band.
+  requestResetCode (params: any) {
+    return this.http.post(this.hostServer + '/rest/user/reset-password', params).pipe(map((response: any) => response), catchError((err) => { throw err }))
+  }
+
   whoAmI () {
     return this.http.get(this.hostServer + '/rest/user/whoami').pipe(map((response: any) => response.user), catchError((err) => { throw err }))
   }
