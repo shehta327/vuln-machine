@@ -321,15 +321,18 @@ restoreOverwrittenFilesWithOriginals().then(() => {
   })
   app.use(morgan('combined', { stream: accessLogStream }))
 
-  // vuln-code-snippet start resetPasswordMortyChallenge
   /* Rate limiting */
-  app.enable('trust proxy')
+  // [SECURITY FIX - Broken Authentication] Do NOT trust the client-supplied X-Forwarded-For
+  // header for rate limiting: it is attacker-controlled, so keying the limiter on it let an
+  // attacker reset the counter on every request by rotating the header. Key on the real
+  // socket IP instead (trust proxy disabled). Behind N trusted proxies in production, set
+  // `app.set('trust proxy', N)` and keep keying on req.ip.
+  app.set('trust proxy', false)
   app.use('/rest/user/reset-password', new RateLimit({
     windowMs: 5 * 60 * 1000,
     max: 100,
-    keyGenerator ({ headers, ip }: { headers: any, ip: any }) { return headers['X-Forwarded-For'] ?? ip } // vuln-code-snippet vuln-line resetPasswordMortyChallenge
+    keyGenerator ({ ip }: { ip: any }) { return ip }
   }))
-  // vuln-code-snippet end resetPasswordMortyChallenge
 
   // vuln-code-snippet start changeProductChallenge
   /** Authorization **/

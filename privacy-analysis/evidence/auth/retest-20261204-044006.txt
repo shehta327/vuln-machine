@@ -1,0 +1,16 @@
+=== Re-test against PATCHED build: http://localhost:3001 ===
+
+[PASS] Reset Jim: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Bender: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: X-Forwarded-For bypass blocked  — HTTP 401
+[PASS] Change Bender: no-current-password change blocked  — HTTP 401: Current password is required.
+[PASS] JWT alg:none forgery rejected (protected route)  — HTTP 401
+[PASS] JWT HS256 key-confusion rejected (protected route)  — HTTP 401
+[FAIL] All six challenges remain UNSOLVED on the patched build  — {"changePasswordBenderChallenge": false, "jwtForgedChallenge": false, "resetPasswordBenderChallenge": false, "resetPasswordJimChallenge": true, "resetPasswordMortyChallenge": false, "jwtUnsignedChallenge": false}
+
+--- positive controls (fixes must not break legit use) ---
+[FAIL] Legit login + genuine RS256 token accepted  — login HTTP 401
+
+=== SUMMARY ===
+7/9 checks passed

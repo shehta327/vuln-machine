@@ -6,7 +6,6 @@
 import { type Request, type Response, type NextFunction } from 'express'
 import { type Challenge, type Product } from '../data/types'
 import type { Product as ProductConfig } from '../lib/config.types'
-import { type JwtPayload, type VerifyErrors } from 'jsonwebtoken'
 import { FeedbackModel } from '../models/feedback'
 import { ComplaintModel } from '../models/complaint'
 import { Op } from 'sequelize'
@@ -112,11 +111,12 @@ function jwtChallenge (challenge: Challenge, req: Request, algorithm: string, em
   const token = utils.jwtFrom(req)
   if (token) {
     const decoded = jws.decode(token) ? jwt.decode(token) : null
-    jwt.verify(token, security.publicKey, (err: VerifyErrors | null, verified: JwtPayload) => {
-      if (err === null) {
-        challengeUtils.solveIf(challenge, () => { return hasAlgorithm(token, algorithm) && hasEmail(decoded, email) })
-      }
-    })
+    // [SECURITY FIX - JWT] Only a properly RS256-signed token passes security.verify (Node
+    // crypto). Forged alg:none or RSA->HMAC key-confusion tokens are rejected, so a forgery
+    // no longer verifies and cannot "solve" anything.
+    if (security.verify(token)) {
+      challengeUtils.solveIf(challenge, () => { return hasAlgorithm(token, algorithm) && hasEmail(decoded, email) })
+    }
   }
 }
 

@@ -25,6 +25,8 @@ export class ForgotPasswordComponent {
   public securityQuestionControl: UntypedFormControl = new UntypedFormControl({ disabled: true, value: '' }, [Validators.required])
   public passwordControl: UntypedFormControl = new UntypedFormControl({ disabled: true, value: '' }, [Validators.required, Validators.minLength(5)])
   public repeatPasswordControl: UntypedFormControl = new UntypedFormControl({ disabled: true, value: '' }, [Validators.required, matchValidator(this.passwordControl)])
+  // [SECURITY] Out-of-band reset code the user receives by email; mandatory to complete a reset.
+  public resetCodeControl: UntypedFormControl = new UntypedFormControl({ disabled: true, value: '' }, [Validators.required])
   public securityQuestion?: string
   public error?: string
   public confirmation?: string
@@ -44,10 +46,12 @@ export class ForgotPasswordComponent {
             this.securityQuestionControl.enable()
             this.passwordControl.enable()
             this.repeatPasswordControl.enable()
+            this.resetCodeControl.enable()
           } else {
             this.securityQuestionControl.disable()
             this.passwordControl.disable()
             this.repeatPasswordControl.disable()
+            this.resetCodeControl.disable()
           }
         },
         (error) => error
@@ -56,8 +60,21 @@ export class ForgotPasswordComponent {
         this.securityQuestionControl.disable()
         this.passwordControl.disable()
         this.repeatPasswordControl.disable()
+        this.resetCodeControl.disable()
       }
     }, this.timeoutDuration)
+  }
+
+  // [SECURITY] Phase 1: ask the server to email a short-lived reset code to the account owner.
+  // The response is always generic (it never reveals whether the account exists).
+  requestResetCode () {
+    this.userService.requestResetCode({ email: this.emailControl.value }).subscribe((response: any) => {
+      this.error = undefined
+      this.confirmation = response?.message ?? 'If that account exists, a reset code has been sent.'
+    }, (error) => {
+      this.error = error.error
+      this.confirmation = undefined
+    })
   }
 
   resetPassword () {
@@ -65,7 +82,8 @@ export class ForgotPasswordComponent {
       email: this.emailControl.value,
       answer: this.securityQuestionControl.value,
       new: this.passwordControl.value,
-      repeat: this.repeatPasswordControl.value
+      repeat: this.repeatPasswordControl.value,
+      resetCode: this.resetCodeControl.value
     }).subscribe(() => {
       this.error = undefined
       this.translate.get('PASSWORD_SUCCESSFULLY_CHANGED').subscribe((passwordSuccessfullyChanged) => {
@@ -94,6 +112,9 @@ export class ForgotPasswordComponent {
     this.repeatPasswordControl.setValue('')
     this.repeatPasswordControl.markAsPristine()
     this.repeatPasswordControl.markAsUntouched()
+    this.resetCodeControl.setValue('')
+    this.resetCodeControl.markAsPristine()
+    this.resetCodeControl.markAsUntouched()
   }
 
   resetErrorForm () {
@@ -108,6 +129,9 @@ export class ForgotPasswordComponent {
     this.repeatPasswordControl.setValue('')
     this.repeatPasswordControl.markAsPristine()
     this.repeatPasswordControl.markAsUntouched()
+    this.resetCodeControl.setValue('')
+    this.resetCodeControl.markAsPristine()
+    this.resetCodeControl.markAsUntouched()
   }
 }
 

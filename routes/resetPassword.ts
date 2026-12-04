@@ -8,6 +8,7 @@ import { type Request, type Response, type NextFunction } from 'express'
 import type { Memory as MemoryConfig } from '../lib/config.types'
 import { SecurityAnswerModel } from '../models/securityAnswer'
 import { UserModel } from '../models/user'
+import { sendResetCode } from '../lib/mailer'
 import { challenges } from '../data/datacache'
 
 import challengeUtils = require('../lib/challengeUtils')
@@ -20,12 +21,35 @@ module.exports = function resetPassword () {
     const answer = body.answer
     const newPassword = body.new
     const repeatPassword = body.repeat
+    const resetCode = body.resetCode
+
+    // [SECURITY FIX - Broken Authentication] Phase 1: a reset request (email only) issues a
+    // short-lived code and "sends" it out-of-band (logged here as a stand-in for email).
+    // The response is always generic so it cannot be used to enumerate accounts.
+    if (email && !answer && !newPassword) {
+      SecurityAnswerModel.findOne({ include: [{ model: UserModel, where: { email } }] })
+        .then((data: SecurityAnswerModel | null) => {
+          if (data != null) {
+            const code = security.generateResetCode(email)
+            // Deliver the code out-of-band (email). For this lab RESET_MAIL_TO forwards it to the
+            // tester's inbox; in production it goes to the account's own address. See lib/mailer.ts.
+            void sendResetCode(email, code)
+          }
+          res.json({ status: 'success', message: 'If that account exists, a reset code has been sent.' })
+        }).catch((error: unknown) => { next(error) })
+      return
+    }
+
     if (!email || !answer) {
       next(new Error('Blocked illegal activity by ' + connection.remoteAddress))
     } else if (!newPassword || newPassword === 'undefined') {
       res.status(401).send(res.__('Password cannot be empty.'))
     } else if (newPassword !== repeatPassword) {
       res.status(401).send(res.__('New and repeated password do not match.'))
+    } else if (!security.verifyResetCode(email, resetCode)) {
+      // [SECURITY FIX - Broken Authentication] A guessable security answer is no longer
+      // sufficient on its own: a valid out-of-band reset code is also required.
+      res.status(401).send(res.__('A valid password-reset code is required.'))
     } else {
       SecurityAnswerModel.findOne({
         include: [{
@@ -36,6 +60,7 @@ module.exports = function resetPassword () {
         if ((data != null) && security.hmac(answer) === data.answer) {
           UserModel.findByPk(data.UserId).then((user: UserModel | null) => {
             user?.update({ password: newPassword }).then((user: UserModel) => {
+              security.consumeResetCode(resetCode) // single-use: burn the code so it cannot be replayed
               verifySecurityAnswerChallenges(user, answer)
               res.json({ user })
             }).catch((error: unknown) => {

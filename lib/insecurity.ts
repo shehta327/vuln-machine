@@ -64,11 +64,65 @@ export const cutOffPoisonNullByte = (str: string) => {
   return str
 }
 
-export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)
+// [SECURITY FIX - Broken Authentication / JWT] Pin the accepted algorithm to RS256.
+// Without this, verification accepts a token whose header says alg:none (no signature)
+// or one HMAC-signed with the RSA *public* key (algorithm confusion), letting an
+// attacker forge a token for any identity. Pinning RS256 rejects both.
+export const isAuthorized = () => expressJwt(({ secret: publicKey, algorithms: ['RS256'] }) as any)
 export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)
 export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })
-export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false
+// The bundled jsonwebtoken (0.4.0) ignores the `algorithms` option, so we verify the token
+// ourselves with Node crypto: reject anything that is not RS256, has no signature (alg:none),
+// fails the RSA signature check, or is expired. This defeats alg:none and RSA->HMAC
+// key-confusion forgeries regardless of the vulnerable library.
+const rsaPublicKey = crypto.createPublicKey(publicKey)
+export const verifyRs256 = (token: string) => {
+  try {
+    if (!token) return null
+    const parts = token.split('.')
+    if (parts.length !== 3 || !parts[2]) return null
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'))
+    if (header.alg !== 'RS256') return null
+    const v = crypto.createVerify('RSA-SHA256')
+    v.update(parts[0] + '.' + parts[1])
+    v.end()
+    if (!v.verify(rsaPublicKey, Buffer.from(parts[2], 'base64url'))) return null
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+    if (payload.exp && Date.now() / 1000 > payload.exp) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+export const verify = (token: string) => verifyRs256(token) !== null
 export const decode = (token: string) => { return jws.decode(token)?.payload }
+
+// [SECURITY FIX - Broken Authentication] Out-of-band, time-limited password-reset code.
+// A password reset must not be grantable from a guessable/public security answer alone,
+// so the reset flow now also requires a short-lived code delivered out-of-band (email).
+// Stateless HMAC (keyed by the server's private key) so no extra storage is needed.
+const RESET_CODE_TTL_MS = 15 * 60 * 1000
+const resetCodeMac = (data: string) => crypto.createHmac('sha256', privateKey).update(data).digest('hex')
+export const generateResetCode = (email: string) => {
+  const exp = Date.now() + RESET_CODE_TTL_MS
+  return `${exp}.${resetCodeMac(`${email}.${exp}`).slice(0, 32)}`
+}
+// Codes are single-use: once spent they are remembered until they would have expired anyway,
+// so a captured code cannot be replayed. (In-memory is fine for a single-instance lab; a
+// clustered deployment would keep this in a shared store such as Redis.)
+const consumedResetCodes = new Set<string>()
+export const verifyResetCode = (email: string, code: string) => {
+  if (!code || typeof code !== 'string' || !code.includes('.')) return false
+  if (consumedResetCodes.has(code)) return false
+  const [expStr, sig] = code.split('.')
+  const exp = Number(expStr)
+  if (!Number.isFinite(exp) || Date.now() > exp) return false
+  const expected = resetCodeMac(`${email}.${exp}`).slice(0, 32)
+  const a = Buffer.from(sig)
+  const b = Buffer.from(expected)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+export const consumeResetCode = (code: string) => { if (code) consumedResetCodes.add(code) }
 
 export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)
 export const sanitizeLegacy = (input = '') => input.replace(/<(?:\w+)\W+?[\w]/gi, '')
@@ -201,14 +255,13 @@ export const appendUserId = () => {
 export const updateAuthenticatedUsers = () => (req: Request, res: Response, next: NextFunction) => {
   const token = req.cookies.token || utils.jwtFrom(req)
   if (token) {
-    jwt.verify(token, publicKey, (err: Error | null, decoded: any) => {
-      if (err === null) {
-        if (authenticatedUsers.get(token) === undefined) {
-          authenticatedUsers.put(token, decoded)
-          res.cookie('token', token)
-        }
+    const decoded = verifyRs256(token)
+    if (decoded) {
+      if (authenticatedUsers.get(token) === undefined) {
+        authenticatedUsers.put(token, decoded)
+        res.cookie('token', token)
       }
-    })
+    }
   }
   next()
 }
