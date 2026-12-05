@@ -7,13 +7,11 @@ import fs from 'fs/promises'
 import { type Request, type Response, type NextFunction } from 'express'
 import { type User } from '../data/types'
 import { UserModel } from '../models/user'
-import jwt, { type JwtPayload, type VerifyErrors } from 'jsonwebtoken'
 import challengeUtils = require('../lib/challengeUtils')
 import logger from '../lib/logger'
 import config from 'config'
 import download from 'download'
 import * as utils from '../lib/utils'
-import { isString } from 'lodash'
 import { Bot } from 'juicy-chat-bot'
 import validateChatBot from '../lib/startup/validateChatBot'
 import * as security from '../lib/insecurity'
@@ -235,14 +233,9 @@ module.exports.process = function respond () {
   }
 }
 
+// [SECURITY FIX - Broken Authentication / JWT] Use the RS256-only check: the bundled
+// jsonwebtoken's verify() accepts unsigned alg:none tokens, which let anyone rename any user here.
 async function getUserFromJwt (token: string): Promise<User | null> {
-  return await new Promise((resolve) => {
-    jwt.verify(token, security.publicKey, (err: VerifyErrors | null, decoded: JwtPayload | string | undefined) => {
-      if (err !== null || !decoded || isString(decoded)) {
-        resolve(null)
-      } else {
-        resolve(decoded.data)
-      }
-    })
-  })
+  const decoded = security.verifyRs256(token)
+  return decoded?.data ?? null
 }
