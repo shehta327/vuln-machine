@@ -1,0 +1,33 @@
+Reset-code mail routing test (branch feat/reset-mail-routing)
+Target: patched Juice Shop v17.1.1 on http://localhost:3002, SMTP -> Mailpit sink (STARTTLS required)
+Env: SEEDED_RESET_MAIL_TO=<lab inbox>; registered users receive the code at their own address
+Script: privacy-analysis/chains/auth-ebrahim/04_mail_routing_test.py
+
+[setup] registered routing.test.1796479719@example.com (id 22) -> 201, security answer -> 201
+
+=== Phase 1: request a reset code for each account ===
+  admin@juice-sh.op                        HTTP 200  If that account exists, a reset code has been sent.
+  jim@juice-sh.op                          HTTP 200  If that account exists, a reset code has been sent.
+  bjoern.kimminich@gmail.com               HTTP 200  If that account exists, a reset code has been sent.
+  bjoern@owasp.org                         HTTP 200  If that account exists, a reset code has been sent.
+  routing.test.1796479719@example.com      HTTP 200  If that account exists, a reset code has been sent.
+  nobody@nowhere.test                      HTTP 200  If that account exists, a reset code has been sent.
+
+=== Who received each email (Mailpit) ===
+  admin@juice-sh.op                        -> ebrahimgamal005@gmail.com
+  jim@juice-sh.op                          -> ebrahimgamal005@gmail.com
+  bjoern.kimminich@gmail.com               -> (no email)
+  bjoern@owasp.org                         -> ebrahimgamal005@gmail.com
+  routing.test.1796479719@example.com      -> routing.test.1796479719@example.com
+  nobody@nowhere.test                      -> (no email)
+
+=== Phase 2: complete the new user's reset with the emailed code ===
+  reset with emailed code            HTTP 200
+  login with new password            HTTP 200
+  login with old password            HTTP 401
+  replay same code                   HTTP 401
+  wrong code                         HTTP 401
+
+=== Phase 2: seeded account (jim) using the code forwarded to the lab inbox ===
+  reset jim with forwarded code      HTTP 200
+  login jim with new password        HTTP 200
