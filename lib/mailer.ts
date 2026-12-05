@@ -2,26 +2,32 @@
  * [SECURITY FEATURE - Broken Authentication] Out-of-band delivery of the password-reset code.
  *
  * The password reset now requires a short-lived code in addition to the (guessable) security
- * answer. That code is delivered OUT OF BAND to the account owner — here, by email — so that an
- * attacker who merely looks up the public security answer cannot complete a reset.
+ * answer. That code is delivered OUT OF BAND to the account owner (by email), so an attacker who
+ * merely looks up the public security answer cannot complete a reset.
  *
  * Security notes:
  *  - SMTP credentials come from environment variables ONLY. They are never hard-coded and never
  *    committed to source control. Configure them at deploy time, e.g. for Gmail:
- *        SMTP_HOST=smtp.gmail.com  SMTP_PORT=465  SMTP_SECURE=true
+ *        SMTP_HOST=smtp.gmail.com  SMTP_PORT=587  SMTP_SECURE=false
  *        SMTP_USER=<sending account>  SMTP_PASS=<Gmail App Password>
  *        RESET_MAIL_FROM="OWASP Juice Shop <no-reply@juice-sh.op>"
- *  - The connection uses TLS (secure=true / port 465), so the code is encrypted in transit.
+ *  - TLS is always required (implicit TLS on 465, or STARTTLS on 587), so the code is encrypted
+ *    in transit.
  *  - The code is NEVER returned in an HTTP response and NEVER logged in production.
  *
- * TESTING / DISCUSSION ONLY:
- *  - Set RESET_MAIL_TO to forward EVERY reset code to a single mailbox (e.g. the tester's inbox).
- *    This is how we "forward the code to my mail" for the demo. In production you MUST remove
- *    RESET_MAIL_TO so each code is sent to the account's own registered address (accountEmail).
+ * Recipient routing:
+ *  - Accounts registered by users receive the code at their own registered address.
+ *  - Built-in (seeded) accounts from data/static/users.yml have no real owner: most use the fake
+ *    application domain (e.g. admin@juice-sh.op), and two use real third-party addresses that must
+ *    never be mailed. Their codes go to SEEDED_RESET_MAIL_TO (the lab tester's inbox) instead; if
+ *    that variable is unset, no email is sent for them at all.
  */
 import nodemailer from 'nodemailer'
+import config from 'config'
+import { loadStaticUserData } from '../data/staticData'
 
 let transporter: ReturnType<typeof nodemailer.createTransport> | null = null
+let seededEmails: Promise<Set<string>> | null = null
 
 function getTransporter () {
   if (!process.env.SMTP_HOST) return null
@@ -41,9 +47,23 @@ function getTransporter () {
   return transporter
 }
 
+// Full addresses of the built-in accounts, built the same way data/datacreator.ts creates them.
+async function getSeededEmails () {
+  if (!seededEmails) {
+    const domain = config.get<string>('application.domain')
+    seededEmails = loadStaticUserData().then(users => new Set(
+      (users ?? []).map(u => (u.customDomain ? u.email : `${u.email}@${domain}`).toLowerCase())
+    ))
+  }
+  return await seededEmails
+}
+
+async function resolveRecipient (accountEmail: string) {
+  const isSeeded = (await getSeededEmails()).has(accountEmail.toLowerCase())
+  return isSeeded ? process.env.SEEDED_RESET_MAIL_TO : accountEmail
+}
+
 export async function sendResetCode (accountEmail: string, code: string) {
-  // TESTING override: forward to one mailbox when RESET_MAIL_TO is set; otherwise the account's own email.
-  const to = process.env.RESET_MAIL_TO ?? accountEmail
   const from = process.env.RESET_MAIL_FROM ?? 'OWASP Juice Shop <no-reply@juice-sh.op>'
   const t = getTransporter()
   if (!t) {
@@ -54,6 +74,8 @@ export async function sendResetCode (accountEmail: string, code: string) {
     return
   }
   try {
+    const to = await resolveRecipient(accountEmail)
+    if (!to) return // built-in account and no lab inbox configured: send nothing
     await t.sendMail({
       from,
       to,

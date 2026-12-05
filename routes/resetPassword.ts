@@ -31,8 +31,8 @@ module.exports = function resetPassword () {
         .then((data: SecurityAnswerModel | null) => {
           if (data != null) {
             const code = security.generateResetCode(email)
-            // Deliver the code out-of-band (email). For this lab RESET_MAIL_TO forwards it to the
-            // tester's inbox; in production it goes to the account's own address. See lib/mailer.ts.
+            // Deliver the code out-of-band (email) to the account's own address. Built-in seeded
+            // accounts have no real owner, so their codes go to the lab inbox. See lib/mailer.ts.
             void sendResetCode(email, code)
           }
           res.json({ status: 'success', message: 'If that account exists, a reset code has been sent.' })
