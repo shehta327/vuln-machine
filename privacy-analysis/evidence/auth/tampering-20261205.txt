@@ -1,0 +1,96 @@
+Response-tampering test and JWT route-guard re-test (branch feat/reset-mail-routing)
+Merged build (main, before this fix): juice-shop-fixed:auth on http://127.0.0.1:3001
+Fixed build (isAuthorized/denyAll/chatbot use verifyRs256): juice-shop-fixed:routing on http://127.0.0.1:3002
+Scripts: privacy-analysis/chains/auth-ebrahim/05_response_tampering_test.py, 03_retest.py
+
+################ tamper_merged
+Attacker client -> tampering proxy http://127.0.0.1:8089 -> patched server http://127.0.0.1:3001
+
+=== 1. Reset Jim's password with the security answer but no reset code ===
+    [proxy] POST /rest/user/reset-password: server said 401, rewritten to 200
+  attacker sees: HTTP 200 {"user": {"email": "victim", "password": "changed"}}
+  [PASS] server state: login with attacker's password HTTP 401, Jim's original password HTTP 200
+
+=== 2. Change Jim's password without the current password ===
+    [proxy] GET /rest/user/change-password: server said 401, rewritten to 200
+  attacker sees: HTTP 200 {"user": {"password": "changed"}}
+  [PASS] server state: login with attacker's password HTTP 401, Jim's original password HTTP 200
+
+=== 3. Failed admin login rewritten to inject a forged (alg:none) admin token ===
+    [proxy] POST /rest/user/login: server said 401, rewritten to 200
+  attacker sees: HTTP 200, received a token for admin@juice-sh.op
+  [FAIL] server state: /api/Users with forged token HTTP 200, whoami identifies user as None
+
+=== 4. Rate limit: proxy hides HTTP 429 on reset-password ===
+    [proxy] POST /rest/user/reset-password: 105 responses rewritten to 200 (real 401/429 hidden)
+  attacker sees: 105 requests, status codes [200] (no 429 visible)
+  [PASS] server state: direct request after the burst HTTP 429 (server is still blocking)
+
+=== SUMMARY: 3/4 checks passed - the server accepted a forged request (see FAIL) ===
+
+################ retest_merged
+=== Re-test against PATCHED build: http://127.0.0.1:3001 ===
+
+[PASS] Reset Jim: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Bender: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: X-Forwarded-For bypass blocked  — HTTP 401
+[PASS] Change Bender: no-current-password change blocked  — HTTP 401: Current password is required.
+[PASS] JWT alg:none forgery rejected (protected route)  — HTTP 401
+[PASS] JWT HS256 key-confusion rejected (protected route)  — HTTP 401
+[FAIL] Forged tokens rejected by isAuthorized() (GET /api/Users)  — HTTP [200, 200]
+[FAIL] Forged token rejected by denyAll() (PUT /api/Feedbacks/1)  — HTTP 200
+[PASS] All six challenges remain UNSOLVED on the patched build  — {"changePasswordBenderChallenge": false, "jwtForgedChallenge": false, "resetPasswordBenderChallenge": false, "resetPasswordJimChallenge": false, "resetPasswordMortyChallenge": false, "jwtUnsignedChallenge": false}
+
+--- positive controls (fixes must not break legit use) ---
+[PASS] Legit login + genuine RS256 token accepted  — login HTTP 200
+[PASS] Genuine token accepted by isAuthorized() (GET /api/Users)  — HTTP 200
+
+=== SUMMARY ===
+10/12 checks passed
+
+################ tamper_fixed
+Attacker client -> tampering proxy http://127.0.0.1:8089 -> patched server http://127.0.0.1:3002
+
+=== 1. Reset Jim's password with the security answer but no reset code ===
+    [proxy] POST /rest/user/reset-password: server said 401, rewritten to 200
+  attacker sees: HTTP 200 {"user": {"email": "victim", "password": "changed"}}
+  [PASS] server state: login with attacker's password HTTP 401, Jim's original password HTTP 200
+
+=== 2. Change Jim's password without the current password ===
+    [proxy] GET /rest/user/change-password: server said 401, rewritten to 200
+  attacker sees: HTTP 200 {"user": {"password": "changed"}}
+  [PASS] server state: login with attacker's password HTTP 401, Jim's original password HTTP 200
+
+=== 3. Failed admin login rewritten to inject a forged (alg:none) admin token ===
+    [proxy] POST /rest/user/login: server said 401, rewritten to 200
+  attacker sees: HTTP 200, received a token for admin@juice-sh.op
+  [PASS] server state: /api/Users with forged token HTTP 401, whoami identifies user as None
+
+=== 4. Rate limit: proxy hides HTTP 429 on reset-password ===
+    [proxy] POST /rest/user/reset-password: 105 responses rewritten to 200 (real 401/429 hidden)
+  attacker sees: 105 requests, status codes [200] (no 429 visible)
+  [PASS] server state: direct request after the burst HTTP 429 (server is still blocking)
+
+=== SUMMARY: 4/4 checks passed - response tampering changed nothing on the server ===
+
+################ retest_fixed
+=== Re-test against PATCHED build: http://127.0.0.1:3002 ===
+
+[PASS] Reset Jim: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Bender: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: answer-only reset blocked  — HTTP 401: A valid password-reset code is required.
+[PASS] Reset Morty: X-Forwarded-For bypass blocked  — HTTP 401
+[PASS] Change Bender: no-current-password change blocked  — HTTP 401: Current password is required.
+[PASS] JWT alg:none forgery rejected (protected route)  — HTTP 401
+[PASS] JWT HS256 key-confusion rejected (protected route)  — HTTP 401
+[PASS] Forged tokens rejected by isAuthorized() (GET /api/Users)  — HTTP [401, 401]
+[PASS] Forged token rejected by denyAll() (PUT /api/Feedbacks/1)  — HTTP 401
+[PASS] All six challenges remain UNSOLVED on the patched build  — {"changePasswordBenderChallenge": false, "jwtForgedChallenge": false, "resetPasswordBenderChallenge": false, "resetPasswordJimChallenge": false, "resetPasswordMortyChallenge": false, "jwtUnsignedChallenge": false}
+
+--- positive controls (fixes must not break legit use) ---
+[PASS] Legit login + genuine RS256 token accepted  — login HTTP 200
+[PASS] Genuine token accepted by isAuthorized() (GET /api/Users)  — HTTP 200
+
+=== SUMMARY ===
+12/12 checks passed

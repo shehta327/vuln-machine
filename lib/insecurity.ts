@@ -64,12 +64,21 @@ export const cutOffPoisonNullByte = (str: string) => {
   return str
 }
 
-// [SECURITY FIX - Broken Authentication / JWT] Pin the accepted algorithm to RS256.
-// Without this, verification accepts a token whose header says alg:none (no signature)
-// or one HMAC-signed with the RSA *public* key (algorithm confusion), letting an
-// attacker forge a token for any identity. Pinning RS256 rejects both.
-export const isAuthorized = () => expressJwt(({ secret: publicKey, algorithms: ['RS256'] }) as any)
-export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)
+// [SECURITY FIX - Broken Authentication / JWT] Only accept tokens that pass our own RS256 check.
+// The bundled express-jwt 0.1.3 verifies with its own jsonwebtoken 0.1.0, which ignores the
+// `algorithms` option and accepts an unsigned alg:none token for any identity. So every route
+// guard checks the token with verifyRs256 (below) before express-jwt ever sees it.
+const unauthorized = (message: string) => Object.assign(new Error(message), { name: 'UnauthorizedError', status: 401 })
+const expressJwtRs256 = expressJwt(({ secret: publicKey, algorithms: ['RS256'] }) as any)
+export const isAuthorized = () => (req: Request, res: Response, next: NextFunction) => {
+  const [scheme, token] = (req.headers.authorization ?? '').split(' ')
+  if (/^Bearer$/i.test(scheme) && verifyRs256(token) === null) {
+    next(unauthorized('invalid_token')); return
+  }
+  expressJwtRs256(req, res, next)
+}
+// denyAll used a random HMAC secret, which an alg:none token skips entirely; reject outright.
+export const denyAll = () => (req: Request, res: Response, next: NextFunction) => { next(unauthorized('access_denied')) }
 export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })
 // The bundled jsonwebtoken (0.4.0) ignores the `algorithms` option, so we verify the token
 // ourselves with Node crypto: reject anything that is not RS256, has no signature (alg:none),

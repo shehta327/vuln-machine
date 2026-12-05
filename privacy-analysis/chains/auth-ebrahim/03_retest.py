@@ -107,6 +107,14 @@ def main():
     r = requests.get(f"{URL}/rest/basket/1", headers={"Authorization": f"Bearer {th}"}, timeout=10)
     check("JWT HS256 key-confusion rejected (protected route)", r.status_code == 401, f"HTTP {r.status_code}")
 
+    # 7) Forged tokens on routes guarded only by isAuthorized()/denyAll() (express-jwt 0.1.3).
+    # /rest/basket also checks the server's login map, so it alone does not prove the guard works.
+    ta = forge_none(f"admin@{DOMAIN}")
+    codes = [requests.get(f"{URL}/api/Users", headers={"Authorization": f"Bearer {t}"}, timeout=10).status_code for t in (ta, th)]
+    check("Forged tokens rejected by isAuthorized() (GET /api/Users)", codes == [401, 401], f"HTTP {codes}")
+    r = requests.put(f"{URL}/api/Feedbacks/1", json={"comment": "x"}, headers={"Authorization": f"Bearer {ta}"}, timeout=10)
+    check("Forged token rejected by denyAll() (PUT /api/Feedbacks/1)", r.status_code == 401, f"HTTP {r.status_code}")
+
     # Also hit whoami with both forged tokens so the challenge-detection middleware runs
     for t in (tn, th):
         requests.get(f"{URL}/rest/user/whoami", headers={"Authorization": f"Bearer {t}"}, timeout=10)
@@ -124,6 +132,10 @@ def main():
     who = requests.get(f"{URL}/rest/user/whoami", headers={"Authorization": f"Bearer {jt}"}, timeout=10) if jt else None
     check("Legit login + genuine RS256 token accepted", bool(jt) and who is not None and who.status_code == 200,
           f"login HTTP {lr.status_code}")
+    # b) a genuine token still passes the isAuthorized() guard
+    ur = requests.get(f"{URL}/api/Users", headers={"Authorization": f"Bearer {jt}"}, timeout=10) if jt else None
+    check("Genuine token accepted by isAuthorized() (GET /api/Users)", ur is not None and ur.status_code == 200,
+          f"HTTP {ur.status_code if ur is not None else 'n/a'}")
 
     print("\n=== SUMMARY ===")
     npass = sum(1 for t, *_ in results if t == PASS)

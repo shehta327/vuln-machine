@@ -1,5 +1,5 @@
 import json, re, time, urllib.request, urllib.error
-JS, MP = "http://localhost:3002", "http://localhost:8025"
+JS, MP = "http://127.0.0.1:3002", "http://127.0.0.1:8025"
 def call(method, url, body=None, headers=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Content-Type": "application/json", **(headers or {})})
